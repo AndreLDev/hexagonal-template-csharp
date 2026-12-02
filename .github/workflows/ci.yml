@@ -48,6 +48,7 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet tool restore
+      - run: dotnet restore Template.slnx
       # Falha se alguém mudou o mapeamento do EF e esqueceu de gerar migration para algum provedor.
       - name: Verificar migrations pendentes
         run: |
