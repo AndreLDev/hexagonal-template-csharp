@@ -1,0 +1,31 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Template.Api/Template.Api.csproj" />
+    <Project Path="src/Template.Composition/Template.Composition.csproj" />
+  </Folder>
+  <Folder Name="/src/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/Template.Application.Abstractions/Template.Application.Abstractions.csproj" />
+    <Project Path="src/BuildingBlocks/Template.Infrastructure/Template.Infrastructure.csproj" />
+    <Project Path="src/BuildingBlocks/Template.SharedKernel/Template.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/src/Migrations/">
+    <Project Path="src/Migrations/Template.Migrations.Postgres/Template.Migrations.Postgres.csproj" />
+    <Project Path="src/Migrations/Template.Migrations.Sqlite/Template.Migrations.Sqlite.csproj" />
+    <Project Path="src/Migrations/Template.Migrations.SqlServer/Template.Migrations.SqlServer.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Users/">
+    <Project Path="src/Modules/Users/Template.Users.Application/Template.Users.Application.csproj" />
+    <Project Path="src/Modules/Users/Template.Users.Domain/Template.Users.Domain.csproj" />
+    <Project Path="src/Modules/Users/Template.Users.Infrastructure/Template.Users.Infrastructure.csproj" />
+    <Project Path="src/Modules/Users/Template.Users.IntegrationEvents/Template.Users.IntegrationEvents.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Template.ArchitectureTests/Template.ArchitectureTests.csproj" />
+    <Project Path="tests/Template.IntegrationTests/Template.IntegrationTests.csproj" />
+    <Project Path="tests/Template.UnitTests/Template.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Template.DataMigrator/Template.DataMigrator.csproj" />
+  </Folder>
+</Solution>

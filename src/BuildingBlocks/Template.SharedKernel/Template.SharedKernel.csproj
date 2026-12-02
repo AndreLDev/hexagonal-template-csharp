@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Shared Kernel: ZERO dependências externas. -->
+</Project>

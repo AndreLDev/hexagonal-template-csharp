@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- Composition root + adapter primário HTTP. Único projeto que conhece todos os lados. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Template.Composition\Template.Composition.csproj" />
+    <ProjectReference Include="..\Migrations\Template.Migrations.Sqlite\Template.Migrations.Sqlite.csproj" />
+    <ProjectReference Include="..\Migrations\Template.Migrations.Postgres\Template.Migrations.Postgres.csproj" />
+    <ProjectReference Include="..\Migrations\Template.Migrations.SqlServer\Template.Migrations.SqlServer.csproj" />
+  </ItemGroup>
+</Project>

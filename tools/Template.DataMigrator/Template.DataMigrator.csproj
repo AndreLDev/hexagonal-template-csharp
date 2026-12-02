@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Copia todos os dados de um banco para outro e verifica (contagem + checksum). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Template.Composition\Template.Composition.csproj" />
+    <ProjectReference Include="..\..\src\Migrations\Template.Migrations.Sqlite\Template.Migrations.Sqlite.csproj" />
+    <ProjectReference Include="..\..\src\Migrations\Template.Migrations.Postgres\Template.Migrations.Postgres.csproj" />
+    <ProjectReference Include="..\..\src\Migrations\Template.Migrations.SqlServer\Template.Migrations.SqlServer.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Published language do contexto Users: o ÚNICO projeto que outros contextos podem referenciar. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\Template.Application.Abstractions\Template.Application.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

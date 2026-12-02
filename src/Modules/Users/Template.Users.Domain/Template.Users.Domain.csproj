@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Domínio puro: só o Shared Kernel. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\Template.SharedKernel\Template.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>

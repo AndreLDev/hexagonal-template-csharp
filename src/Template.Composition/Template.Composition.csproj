@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Catálogo de módulos: reutilizado pela API, pelas migrations e pela ferramenta de migração de dados. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Modules\Users\Template.Users.Infrastructure\Template.Users.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

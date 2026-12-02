@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- PORTS da aplicação. Sem dependência de infraestrutura. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Template.SharedKernel\Template.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>

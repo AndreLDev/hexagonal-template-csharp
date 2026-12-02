@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Template.Users.Domain\Template.Users.Domain.csproj" />
+    <ProjectReference Include="..\Template.Users.IntegrationEvents\Template.Users.IntegrationEvents.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Template.Application.Abstractions\Template.Application.Abstractions.csproj" />
+  </ItemGroup>
+</Project>
