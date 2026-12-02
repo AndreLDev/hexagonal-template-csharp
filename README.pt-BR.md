@@ -11,7 +11,7 @@ bloqueio por tentativas, troca/reset de senha, papéis e multi-tenant.
 Banco agnóstico via **EF Core 10**: o mesmo mapeamento roda em **SQLite, PostgreSQL e SQL Server**,
 com migrations por provedor e uma ferramenta de migração de dados entre bancos verificada por checksum.
 
-Decisões de arquitetura: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Decisões de arquitetura: [docs/ARCHITECTURE.pt-BR.md](docs/ARCHITECTURE.pt-BR.md).
 Existe uma implementação equivalente em Rust, [hexagonal-template-rust](https://github.com/AndreLDev/hexagonal-template-rust), com o mesmo schema, a mesma API e o mesmo formato de hash de senha.
 
 ## Estrutura

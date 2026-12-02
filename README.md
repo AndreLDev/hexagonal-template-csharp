@@ -11,7 +11,7 @@ failed attempts, password change/reset, roles and multi-tenancy.
 Database-agnostic through **EF Core 10**: the same mapping runs on **SQLite, PostgreSQL and SQL Server**,
 with per-provider migrations and a tool that migrates data between databases, verified by checksum.
 
-Architecture decisions: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (in Portuguese).
+Architecture decisions: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 There is an equivalent Rust implementation, [hexagonal-template-rust](https://github.com/AndreLDev/hexagonal-template-rust),
 with the same schema, the same API and the same password-hash format.
 
