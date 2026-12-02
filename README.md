@@ -1,5 +1,7 @@
 # Template C# — Arquitetura Hexagonal
 
+[![CI](https://github.com/AndreLDev/hexagonal-template-csharp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AndreLDev/hexagonal-template-csharp/actions/workflows/ci.yml)
+
 Template de referência em **.NET 10** seguindo Explicit Architecture (DDD + Hexagonal + Onion +
 Clean + CQRS). Domínio de exemplo: **Usuários** — cadastro, verificação de e-mail, login com
 bloqueio por tentativas, troca/reset de senha, papéis e multi-tenant.
