@@ -6,7 +6,7 @@
 # publica para a arquitetura pedida ($TARGETARCH). Assim o CI (x86) monta a imagem ARM
 # (ex.: VMs Ampere) sem emular ARM.
 
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG TARGETARCH
 WORKDIR /src
 # Só os arquivos de projeto primeiro: o restore fica em cache enquanto as dependências não mudam.
@@ -16,7 +16,7 @@ RUN --mount=type=cache,target=/root/.nuget/packages \
     dotnet publish src/Template.Api/Template.Api.csproj -c Release -a "$TARGETARCH" --self-contained false -o /app \
     /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 # Usuário sem privilégios (já vem na imagem: "app", uid 1654); curl só para o HEALTHCHECK.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
