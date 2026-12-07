@@ -12,8 +12,8 @@ memory than Rust, so check with `docker stats` after the first deploy (section 5
    `curl -fsSL https://get.docker.com | sudo sh`. On a 1 GB VM, add 2 GB of swap.
 2. **Code:** clone the repository (a read-only *deploy key* if it is private). The server only uses
    `docker-compose.yml`, `deploy/` and `.env.example`; images come ready from the GHCR.
-3. **Images:** published by CI on every push to `main` (`ghcr.io/<owner>/template-api` and
-   `template-backup`). Private repository: `docker login ghcr.io` with a classic token that only has
+3. **Images:** published by CI on every push to `main` (`ghcr.io/<owner>/<repository>-api` and
+   `<repository>-backup`, named after the repository). Private repository: `docker login ghcr.io` with a classic token that only has
    `read:packages`.
 4. **`.env`:** `cp .env.example .env` and fill it in. Generate each secret as the file says. With no
    domain yet, `SITE_DOMAIN=<ip-with-dashes>.sslip.io` already gets a Let's Encrypt certificate.

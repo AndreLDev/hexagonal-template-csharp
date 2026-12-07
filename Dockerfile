@@ -12,7 +12,8 @@ WORKDIR /src
 # Só os arquivos de projeto primeiro: o restore fica em cache enquanto as dependências não mudam.
 COPY global.json Directory.Build.props Directory.Packages.props Template.slnx ./
 COPY src/ src/
-RUN --mount=type=cache,target=/root/.nuget/packages \
+# "locked": as duas arquiteturas compilam ao mesmo tempo e dividem o mesmo cache do NuGet.
+RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
     dotnet publish src/Template.Api/Template.Api.csproj -c Release -a "$TARGETARCH" --self-contained false -o /app \
     /p:UseAppHost=false
 

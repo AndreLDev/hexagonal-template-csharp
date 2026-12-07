@@ -55,7 +55,7 @@ services:
     build:
       context: ./deploy
       dockerfile: backup.Dockerfile
-    image: ${IMAGE_REGISTRY:-ghcr.io/your-org}/template-backup:${IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/your-org}/hexagonal-template-csharp-backup:${IMAGE_TAG:-latest}
     restart: unless-stopped
     <<: *hardening
     depends_on:
@@ -78,7 +78,7 @@ services:
   # processo que atende a internet.
   migrate:
     build: .
-    image: ${IMAGE_REGISTRY:-ghcr.io/your-org}/template-api:${IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/your-org}/hexagonal-template-csharp-api:${IMAGE_TAG:-latest}
     command: ["migrate"]
     restart: "no"
     healthcheck:
@@ -104,7 +104,7 @@ services:
 
   api:
     build: .
-    image: ${IMAGE_REGISTRY:-ghcr.io/your-org}/template-api:${IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/your-org}/hexagonal-template-csharp-api:${IMAGE_TAG:-latest}
     restart: unless-stopped
     <<: *hardening
     cap_drop: [ALL]

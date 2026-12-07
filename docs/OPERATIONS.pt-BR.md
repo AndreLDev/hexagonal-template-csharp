@@ -12,8 +12,8 @@ que o Rust, então confira com `docker stats` depois do primeiro deploy (seção
    `curl -fsSL https://get.docker.com | sudo sh`. Numa VM de 1 GB, crie 2 GB de swap.
 2. **Código:** clone o repositório (com uma *deploy key* só leitura, se for privado). O servidor só
    usa o `docker-compose.yml`, a pasta `deploy/` e o `.env.example`; as imagens vêm prontas do GHCR.
-3. **Imagens:** publicadas pelo CI a cada push na `main` (`ghcr.io/<dono>/template-api` e
-   `template-backup`). Repositório privado: `docker login ghcr.io` com um token classic só com
+3. **Imagens:** publicadas pelo CI a cada push na `main` (`ghcr.io/<dono>/<repositório>-api` e
+   `<repositório>-backup`, com o nome do repositório). Repositório privado: `docker login ghcr.io` com um token classic só com
    `read:packages`.
 4. **`.env`:** `cp .env.example .env` e preencha. Gere cada segredo como o arquivo explica. Sem
    domínio ainda, `SITE_DOMAIN=<ip-com-traços>.sslip.io` já recebe certificado do Let's Encrypt.
