@@ -8,7 +8,8 @@ namespace Template.Users.Application;
 public sealed record RegisterUserCommand(string Email, string Name, string Password) : ICommand<Result<Guid>>;
 public sealed record VerifyEmailCommand(string Email, string Token) : ICommand<Result>;
 public sealed record LoginCommand(string Email, string Password) : ICommand<Result<Guid>>;
-public sealed record ChangePasswordCommand(Guid UserId, string CurrentPassword, string NewPassword) : ICommand<Result>;
+/// <summary>A própria pessoa troca a senha (o usuário é quem está pedindo: <see cref="IRequesterContext"/>).</summary>
+public sealed record ChangePasswordCommand(string CurrentPassword, string NewPassword) : ICommand<Result>;
 public sealed record RequestPasswordResetCommand(string Email) : ICommand<Result>;
 public sealed record ResetPasswordCommand(string Email, string Token, string NewPassword) : ICommand<Result>;
 public sealed record RenameUserCommand(Guid UserId, string Name) : ICommand<Result>;
@@ -97,14 +98,20 @@ internal sealed class LoginHandler(IUserRepository users, IUnitOfWork uow, ICloc
     }
 }
 
-internal sealed class ChangePasswordHandler(IUserRepository users, IUnitOfWork uow, IClock clock, IPasswordHasher hasher)
+internal sealed class ChangePasswordHandler(
+    IUserRepository users, IUnitOfWork uow, IClock clock, IPasswordHasher hasher, IRequesterContext requester)
     : ICommandHandler<ChangePasswordCommand, Result>
 {
     public async Task<Result> Handle(ChangePasswordCommand command, CancellationToken ct)
     {
-        var user = await users.GetByIdAsync(new UserId(command.UserId), ct);
+        var allowed = requester.Current.RequireAuthenticated();
+        if (allowed.IsFailure)
+            return allowed;
+
+        var userId = requester.Current.UserId;
+        var user = await users.GetByIdAsync(new UserId(userId), ct);
         if (user is null)
-            return UserErrors.NotFound(command.UserId);
+            return UserErrors.NotFound(userId);
 
         var policy = PasswordPolicy.Validate(command.NewPassword);
         if (policy.IsFailure)
@@ -164,15 +171,24 @@ internal sealed class ResetPasswordHandler(IUserRepository users, IUnitOfWork uo
     }
 }
 
-/// <summary>Base para comandos simples "carrega → executa regra → grava".</summary>
-internal abstract class UserMutationHandler<TCommand>(IUserRepository users, IUnitOfWork uow, IClock clock)
+/// <summary>Base para comandos simples "autoriza → carrega → executa regra → grava".</summary>
+internal abstract class UserMutationHandler<TCommand>(
+    IUserRepository users, IUnitOfWork uow, IClock clock, IRequesterContext requester)
     : ICommandHandler<TCommand, Result> where TCommand : ICommand<Result>
 {
     protected abstract Guid UserIdOf(TCommand command);
+
+    /// <summary>Primeira coisa que o caso de uso faz: quem pede pode fazer isto?</summary>
+    protected abstract Result Authorize(Requester requester, TCommand command);
+
     protected abstract Result Apply(User user, TCommand command, DateTimeOffset now);
 
     public async Task<Result> Handle(TCommand command, CancellationToken ct)
     {
+        var allowed = Authorize(requester.Current, command);
+        if (allowed.IsFailure)
+            return allowed;
+
         var id = UserIdOf(command);
         var user = await users.GetByIdAsync(new UserId(id), ct);
         if (user is null)
@@ -187,23 +203,36 @@ internal abstract class UserMutationHandler<TCommand>(IUserRepository users, IUn
     }
 }
 
-internal sealed class RenameUserHandler(IUserRepository users, IUnitOfWork uow, IClock clock)
-    : UserMutationHandler<RenameUserCommand>(users, uow, clock)
+/// <summary>O próprio usuário, ou o administrador.</summary>
+internal sealed class RenameUserHandler(IUserRepository users, IUnitOfWork uow, IClock clock, IRequesterContext requester)
+    : UserMutationHandler<RenameUserCommand>(users, uow, clock, requester)
 {
     protected override Guid UserIdOf(RenameUserCommand c) => c.UserId;
+    protected override Result Authorize(Requester r, RenameUserCommand c) => r.RequireSelfOrAdmin(c.UserId);
     protected override Result Apply(User user, RenameUserCommand c, DateTimeOffset now) => user.Rename(c.Name, now);
 }
 
-internal sealed class DeactivateUserHandler(IUserRepository users, IUnitOfWork uow, IClock clock)
-    : UserMutationHandler<DeactivateUserCommand>(users, uow, clock)
+/// <summary>Só o administrador, e nunca a si mesmo (não fica sem administrador por engano).</summary>
+internal sealed class DeactivateUserHandler(IUserRepository users, IUnitOfWork uow, IClock clock, IRequesterContext requester)
+    : UserMutationHandler<DeactivateUserCommand>(users, uow, clock, requester)
 {
     protected override Guid UserIdOf(DeactivateUserCommand c) => c.UserId;
+
+    protected override Result Authorize(Requester r, DeactivateUserCommand c)
+    {
+        var admin = r.RequireAdmin();
+        if (admin.IsFailure)
+            return admin;
+        return r.UserId == c.UserId ? UserErrors.CannotDeactivateSelf : Result.Success();
+    }
+
     protected override Result Apply(User user, DeactivateUserCommand c, DateTimeOffset now) => user.Deactivate(now);
 }
 
-internal sealed class ReactivateUserHandler(IUserRepository users, IUnitOfWork uow, IClock clock)
-    : UserMutationHandler<ReactivateUserCommand>(users, uow, clock)
+internal sealed class ReactivateUserHandler(IUserRepository users, IUnitOfWork uow, IClock clock, IRequesterContext requester)
+    : UserMutationHandler<ReactivateUserCommand>(users, uow, clock, requester)
 {
     protected override Guid UserIdOf(ReactivateUserCommand c) => c.UserId;
+    protected override Result Authorize(Requester r, ReactivateUserCommand c) => r.RequireAdmin();
     protected override Result Apply(User user, ReactivateUserCommand c, DateTimeOffset now) => user.Reactivate(now);
 }

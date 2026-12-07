@@ -10,6 +10,8 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Actions fixadas por commit (a tag pode ser movida por quem a controla); o Dependabot
+# propõe as atualizações (ver .github/dependabot.yml).
 permissions:
   contents: read
 
@@ -22,9 +24,9 @@ jobs:
     name: Build e testes (SQLite, Postgres e SQL Server)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: global.json
           cache: true
@@ -43,8 +45,8 @@ jobs:
     name: Migrations em dia com o modelo
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: global.json
       - run: dotnet tool restore
@@ -56,3 +58,76 @@ jobs:
             project="src/Migrations/Template.Migrations.$provider"
             dotnet ef migrations has-pending-model-changes --project "$project" --startup-project "$project"
           done
+
+  audit:
+    name: Dependências com falha de segurança conhecida
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+      - run: dotnet restore Template.slnx
+      # Inclui as transitivas; falha se aparecer qualquer pacote com falha conhecida.
+      - name: dotnet list package --vulnerable
+        run: |
+          dotnet list Template.slnx package --vulnerable --include-transitive 2>&1 | tee audit.txt
+          if grep -q "has the following vulnerable packages" audit.txt; then exit 1; fi
+
+  # Imagens de produção. Em pull request: só confere que montam (amd64, sem publicar).
+  # Na main (com testes verdes): monta amd64 + arm64 e publica no GHCR, para o servidor só
+  # baixar (`docker compose pull`), sem compilar. O SDK compila de forma cruzada (ver
+  # Dockerfile); o QEMU só roda os poucos comandos da imagem final ARM.
+  # Se o servidor for só x86, tire o arm64 de `platforms` (o build fica mais rápido).
+  docker:
+    name: Imagens Docker (${{ matrix.image }})
+    needs: [build-test, migrations]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: api
+            context: .
+            file: Dockerfile
+          - image: backup
+            context: deploy
+            file: deploy/backup.Dockerfile
+    env:
+      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+        if: env.PUBLISH == 'true'
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        if: env.PUBLISH == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Etiquetas: `latest` e `main` (a versão em uso) e `sha-xxxxxxx` (para voltar a uma
+      # versão anterior: IMAGE_TAG=sha-xxxxxxx no .env do servidor).
+      - id: meta
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/template-${{ matrix.image }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=branch
+            type=sha,prefix=sha-
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          platforms: ${{ env.PUBLISH == 'true' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}

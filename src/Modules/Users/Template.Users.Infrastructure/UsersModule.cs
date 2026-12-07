@@ -12,7 +12,8 @@ using Template.Users.IntegrationEvents;
 namespace Template.Users.Infrastructure;
 
 /// <param name="passwordHashIterations">Custo do PBKDF2. Só reduza em testes.</param>
-public sealed class UsersModule(int passwordHashIterations = UsersModule.DefaultPasswordHashIterations) : IModule
+/// <param name="logEmailBody">Escrever o corpo dos e-mails no log (só em desenvolvimento: contém códigos de acesso).</param>
+public sealed class UsersModule(int passwordHashIterations = UsersModule.DefaultPasswordHashIterations, bool logEmailBody = false) : IModule
 {
     /// <summary>Recomendação OWASP para PBKDF2-SHA256.</summary>
     public const int DefaultPasswordHashIterations = 600_000;
@@ -29,7 +30,8 @@ public sealed class UsersModule(int passwordHashIterations = UsersModule.Default
         services.TryAddSingleton<IPasswordHasher>(new Pbkdf2PasswordHasher(passwordHashIterations));
         services.TryAddSingleton<ISecureTokenGenerator, SecureTokenGenerator>();
         // Adapter de desenvolvimento: escreve o e-mail no log. Troque por SMTP/SES em produção.
-        services.TryAddSingleton<IEmailSender, LoggingEmailSender>();
+        services.TryAddSingleton<IEmailSender>(sp =>
+            new LoggingEmailSender(sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<LoggingEmailSender>>(), logEmailBody));
     }
 
     public void ConfigureModel(ModelBuilder modelBuilder)

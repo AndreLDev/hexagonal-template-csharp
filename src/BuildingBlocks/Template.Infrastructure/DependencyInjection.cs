@@ -33,6 +33,8 @@ public static class DependencyInjection
         services.AddSingleton<IIdGenerator, UuidV7IdGenerator>();
         services.AddScoped<TenantContext>();
         services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
+        services.AddScoped<RequesterContext>();
+        services.AddScoped<IRequesterContext>(sp => sp.GetRequiredService<RequesterContext>());
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddScoped<IOutbox, EfOutbox>();
         services.AddScoped<IInbox, EfInbox>();

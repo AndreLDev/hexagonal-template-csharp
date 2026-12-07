@@ -28,6 +28,7 @@ public static class UserErrors
     public static readonly Error RoleAlreadyAssigned = Error.Conflict("user.role_already_assigned", "Papel já atribuído ao usuário.");
     public static readonly Error RoleNotAssigned = Error.NotFound("user.role_not_assigned", "Papel não está atribuído ao usuário.");
     public static readonly Error RoleFromOtherTenant = Error.Validation("user.role_other_tenant", "Papel pertence a outro tenant.");
+    public static readonly Error CannotDeactivateSelf = Error.Validation("user.self_deactivate", "Você não pode desativar a própria conta.");
 }
 
 public static class RoleErrors

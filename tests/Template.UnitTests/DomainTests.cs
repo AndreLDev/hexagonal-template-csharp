@@ -194,6 +194,29 @@ public sealed class UserTests
         Assert.True(user.RevokeRole(admin.Id, Now).IsSuccess);
         Assert.Equal(UserErrors.RoleNotAssigned, user.RevokeRole(admin.Id, Now).Error);
     }
+
+    [Fact]
+    public void Sessoes_abertas_caem_ao_trocar_senha_desativar_ou_perder_papel()
+    {
+        var login = Now.ToUnixTimeSeconds();
+        var later = Now.AddMinutes(5);
+
+        var user = ActiveUser();
+        Assert.True(user.AcceptsSession(login));
+        Assert.True(user.ChangePassword(true, false, new PasswordHash("nova"), later).IsSuccess);
+        Assert.False(user.AcceptsSession(login));                  // token antigo deixa de valer
+        Assert.True(user.AcceptsSession(later.ToUnixTimeSeconds())); // login novo vale
+
+        var role = Role.Create(new RoleId(Guid.NewGuid()), Tenant, "vendas", null, Now).Value;
+        user.AssignRole(role, later);
+        var evenLater = later.AddMinutes(5);
+        Assert.True(user.RevokeRole(role.Id, evenLater).IsSuccess);
+        Assert.False(user.AcceptsSession(later.ToUnixTimeSeconds()));
+
+        Assert.True(user.Deactivate(evenLater).IsSuccess);
+        Assert.False(user.AcceptsSession(evenLater.AddMinutes(1).ToUnixTimeSeconds())); // desativado: nenhuma vale
+        Assert.False(NewUser().AcceptsSession(login));                                    // pendente também não
+    }
 }
 
 public sealed class RoleTests

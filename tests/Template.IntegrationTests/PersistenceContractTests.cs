@@ -160,8 +160,8 @@ public abstract class PersistenceContractTests<TFixture>(TFixture fixture) where
         await using var app = await StartAsync();
         var id = (await app.Send(TenantA, new RegisterUserCommand("fabio@exemplo.com", "Fábio", "SenhaForte123"))).Value;
 
-        Assert.Equal(1, (await app.Query(TenantA, new ListUsersQuery())).Total);
-        Assert.Equal(0, (await app.Query(TenantB, new ListUsersQuery())).Total);
+        Assert.Equal(1, (await app.Query(TenantA, new ListUsersQuery())).Value.Total);
+        Assert.Equal(0, (await app.Query(TenantB, new ListUsersQuery())).Value.Total);
         Assert.Equal(ErrorType.NotFound, (await app.Query(TenantB, new GetUserQuery(id))).Error.Type);
         Assert.Equal(UserErrors.InvalidCredentials, (await app.Send(TenantB, new LoginCommand("fabio@exemplo.com", "SenhaForte123"))).Error);
     }
@@ -174,11 +174,11 @@ public abstract class PersistenceContractTests<TFixture>(TFixture fixture) where
             await app.Send(TenantA, new RegisterUserCommand($"{name.Replace(" ", "").ToLowerInvariant()}@exemplo.com", name, "SenhaForte123"));
 
         var page2 = await app.Query(TenantA, new ListUsersQuery(Page: 2, PageSize: 2));
-        Assert.Equal(5, page2.Total);
-        Assert.Equal(["Carlos", "Mariana"], page2.Items.Select(u => u.Name));
+        Assert.Equal(5, page2.Value.Total);
+        Assert.Equal(["Carlos", "Mariana"], page2.Value.Items.Select(u => u.Name));
 
         var search = await app.Query(TenantA, new ListUsersQuery(Search: "PAUL"));
-        Assert.Equal(["Ana Paula", "Paulo"], search.Items.Select(u => u.Name));
+        Assert.Equal(["Ana Paula", "Paulo"], search.Value.Items.Select(u => u.Name));
     }
 
     [Fact]
@@ -227,6 +227,78 @@ public abstract class PersistenceContractTests<TFixture>(TFixture fixture) where
         // A aplicação funciona normalmente no banco novo (login com a senha migrada).
         await using var migrated = await TestApp.StartAsync(fixture.Provider, targetDb.Database.GetConnectionString()!);
         Assert.True((await migrated.Send(TenantA, new LoginCommand("user0@exemplo.com", "SenhaForte123"))).IsSuccess);
+    }
+
+    // ---------- Autorização (nos casos de uso, não no HTTP) ----------
+
+    [Fact]
+    public async Task So_o_admin_gerencia_usuarios_e_papeis()
+    {
+        await using var app = await StartAsync();
+        var alice = await app.RegisterActiveUserAsync(TenantA, "alice@exemplo.com", name: "Alice");
+        var bob = await app.RegisterActiveUserAsync(TenantA, "bob@exemplo.com", name: "Bob");
+        var member = new Requester(alice, ["suporte"]);
+        var admin = new Requester(bob, [Roles.Admin]);
+
+        // Ninguém autenticado: 401, não 403.
+        Assert.Equal(AuthErrors.Required, (await app.QueryAs(Requester.Anonymous, TenantA, new ListUsersQuery())).Error);
+
+        // Quem não é admin: só os próprios dados.
+        Assert.True((await app.QueryAs(member, TenantA, new GetUserQuery(alice))).IsSuccess);
+        Assert.True((await app.SendAs(member, TenantA, new RenameUserCommand(alice, "Alice Souza"))).IsSuccess);
+        Assert.Equal(AuthErrors.Forbidden, (await app.QueryAs(member, TenantA, new GetUserQuery(bob))).Error);
+        Assert.Equal(AuthErrors.Forbidden, (await app.SendAs(member, TenantA, new RenameUserCommand(bob, "Outro"))).Error);
+        Assert.Equal(AuthErrors.Forbidden, (await app.QueryAs(member, TenantA, new ListUsersQuery())).Error);
+        Assert.Equal(AuthErrors.Forbidden, (await app.QueryAs(member, TenantA, new ListRolesQuery())).Error);
+        Assert.Equal(AuthErrors.Forbidden, (await app.SendAs(member, TenantA, new DeactivateUserCommand(bob))).Error);
+        Assert.Equal(AuthErrors.Forbidden, (await app.SendAs(member, TenantA, new CreateRoleCommand("auditoria", null))).Error);
+
+        // Admin: gerencia todos, mas não desativa a si mesmo (não fica sem administrador por engano).
+        var role = (await app.SendAs(admin, TenantA, new CreateRoleCommand("auditoria", null))).Value;
+        Assert.True((await app.SendAs(admin, TenantA, new AssignRoleCommand(alice, role))).IsSuccess);
+        Assert.Equal(2, (await app.QueryAs(admin, TenantA, new ListUsersQuery())).Value.Total);
+        Assert.Equal(UserErrors.CannotDeactivateSelf, (await app.SendAs(admin, TenantA, new DeactivateUserCommand(bob))).Error);
+        Assert.True((await app.SendAs(admin, TenantA, new DeactivateUserCommand(alice))).IsSuccess);
+
+        // Conta criada pelo admin já nasce verificada e com o papel (sem e-mail de verificação).
+        var sent = app.Email.Sent.Count;
+        var carol = (await app.SendAs(admin, TenantA, new CreateMemberCommand("carol@exemplo.com", "Carol", "SenhaForte123", "suporte"))).Value;
+        Assert.Equal(["suporte"], (await app.QueryAs(admin, TenantA, new GetUserQuery(carol))).Value.Roles);
+        Assert.True((await app.Send(TenantA, new LoginCommand("carol@exemplo.com", "SenhaForte123"))).IsSuccess);
+        await app.DispatchOutboxAsync();
+        Assert.Equal(sent, app.Email.Sent.Count);
+        Assert.Equal(AuthErrors.Forbidden, (await app.SendAs(member, TenantA, new CreateMemberCommand("dan@exemplo.com", "Dan", "SenhaForte123", "suporte"))).Error);
+    }
+
+    [Fact]
+    public async Task Sessoes_antigas_caem_ao_trocar_senha_desativar_ou_perder_papel()
+    {
+        await using var app = await StartAsync();
+        var gil = await app.RegisterActiveUserAsync(TenantA, "gil@exemplo.com", name: "Gil");
+        var role = (await app.Send(TenantA, new CreateRoleCommand("vendas", null))).Value;
+        await app.Send(TenantA, new AssignRoleCommand(gil, role));
+        var oldToken = app.Clock.UtcNow.ToUnixTimeSeconds();
+        Assert.Equal(["vendas"], await app.Query(TenantA, new SessionRolesQuery(gil, oldToken)));
+
+        // Trocou a senha: o token de antes deixa de valer; um login novo vale.
+        app.Clock.Advance(TimeSpan.FromSeconds(5));
+        var me = new Requester(gil, ["vendas"]);
+        Assert.True((await app.SendAs(me, TenantA, new ChangePasswordCommand("SenhaForte123", "NovaSenha456"))).IsSuccess);
+        Assert.Null(await app.Query(TenantA, new SessionRolesQuery(gil, oldToken)));
+        var newToken = app.Clock.UtcNow.ToUnixTimeSeconds();
+        Assert.NotNull(await app.Query(TenantA, new SessionRolesQuery(gil, newToken)));
+
+        // Perdeu o papel: a sessão cai (os papéis do token não valem mais).
+        app.Clock.Advance(TimeSpan.FromSeconds(5));
+        await app.Send(TenantA, new RevokeRoleCommand(gil, role));
+        Assert.Null(await app.Query(TenantA, new SessionRolesQuery(gil, newToken)));
+        var afterRevoke = app.Clock.UtcNow.ToUnixTimeSeconds();
+        Assert.Equal([], await app.Query(TenantA, new SessionRolesQuery(gil, afterRevoke)) ?? ["nulo"]);
+
+        // Desativado: nenhuma sessão vale. Usuário inexistente também não.
+        await app.Send(TenantA, new DeactivateUserCommand(gil));
+        Assert.Null(await app.Query(TenantA, new SessionRolesQuery(gil, afterRevoke + 60)));
+        Assert.Null(await app.Query(TenantA, new SessionRolesQuery(Guid.NewGuid(), afterRevoke)));
     }
 }
 

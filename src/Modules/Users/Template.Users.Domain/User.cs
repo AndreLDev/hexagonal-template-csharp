@@ -111,10 +111,26 @@ public sealed class User : AggregateRoot<UserId>, ITenantOwned
     public DateTimeOffset? LockedUntil { get; private set; }
     public DateTimeOffset? DeactivatedAt { get; private set; }
 
+    /// <summary>
+    /// Sessões (JWT) emitidas antes deste instante deixam de valer: troca ou reset de senha,
+    /// desativação ou papel retirado encerram os acessos abertos na hora.
+    /// </summary>
+    public DateTimeOffset? SessionsValidAfter { get; private set; }
+
     public IReadOnlyCollection<UserRole> Roles => _roles.AsReadOnly();
     public IReadOnlyCollection<UserToken> Tokens => _tokens.AsReadOnly();
 
     public bool IsLocked(DateTimeOffset now) => LockedUntil is { } until && until > now;
+
+    /// <summary>Uma sessão emitida em <paramref name="issuedAt"/> (segundos Unix, como o <c>iat</c> do JWT) ainda vale?</summary>
+    public bool AcceptsSession(long issuedAt) => SessionAccepted(Status, SessionsValidAfter, issuedAt);
+
+    /// <summary>
+    /// Regra de validade de sessão, também usada pelo lado de leitura (sem carregar o agregado).
+    /// Comparação em segundos inteiros: um login feito no mesmo segundo do encerramento vale.
+    /// </summary>
+    public static bool SessionAccepted(UserStatus status, DateTimeOffset? sessionsValidAfter, long issuedAt) =>
+        status == UserStatus.Active && (sessionsValidAfter is not { } after || issuedAt >= after.ToUnixTimeSeconds());
 
     public static Result<string> NormalizeName(string? raw)
     {
@@ -255,6 +271,7 @@ public sealed class User : AggregateRoot<UserId>, ITenantOwned
 
         Status = UserStatus.Deactivated;
         DeactivatedAt = now;
+        EndSessions(now);
         Raise(new UserDeactivated(Id, TenantId, now));
         return Result.Success();
     }
@@ -290,6 +307,7 @@ public sealed class User : AggregateRoot<UserId>, ITenantOwned
             return UserErrors.RoleNotAssigned;
 
         _roles.Remove(assignment);
+        EndSessions(now);
         Raise(new RoleRevoked(Id, TenantId, roleId, now));
         return Result.Success();
     }
@@ -297,8 +315,12 @@ public sealed class User : AggregateRoot<UserId>, ITenantOwned
     private void SetPassword(PasswordHash newHash, DateTimeOffset now)
     {
         PasswordHash = newHash;
+        EndSessions(now);
         Raise(new UserPasswordChanged(Id, TenantId, now));
     }
+
+    /// <summary>Encerra todas as sessões abertas (os JWT emitidos até agora deixam de valer).</summary>
+    private void EndSessions(DateTimeOffset now) => SessionsValidAfter = now;
 
     private void IssueToken(Guid tokenId, TokenPurpose purpose, string rawToken, TimeSpan lifetime, DateTimeOffset now) =>
         _tokens.Add(new UserToken(tokenId, Id, purpose, TokenHash.Of(rawToken), now, now.Add(lifetime)));

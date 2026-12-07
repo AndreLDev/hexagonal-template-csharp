@@ -34,6 +34,9 @@ internal sealed class RoleRepository(AppDbContext db) : IRoleRepository
     public Task<bool> NameExistsAsync(string normalizedName, CancellationToken ct) =>
         db.Set<Role>().AnyAsync(r => r.Name == normalizedName, ct);
 
+    public Task<Role?> GetByNameAsync(string normalizedName, CancellationToken ct) =>
+        db.Set<Role>().FirstOrDefaultAsync(r => r.Name == normalizedName, ct);
+
     public void Add(Role role) => db.Set<Role>().Add(role);
 }
 
@@ -88,10 +91,41 @@ internal sealed class UserQueries(AppDbContext db) : IUserQueries
             .Select(u => new { u.Id, u.Email, u.Name, u.Status, u.CreatedAt, u.LastLoginAt })
             .ToListAsync(ct);
 
+        // Papéis da página numa consulta só (sem N+1).
+        var ids = page.Select(u => u.Id).ToList();
+        var roles = (await (
+                from ur in db.Set<UserRole>()
+                join r in db.Set<Role>() on ur.RoleId equals r.Id
+                where ids.Contains(ur.UserId)
+                select new { ur.UserId, r.Name })
+            .ToListAsync(ct))
+            .ToLookup(x => x.UserId, x => x.Name);
+
         var items = page
-            .Select(u => new UserSummaryDto(u.Id.Value, u.Email, u.Name, u.Status.ToString(), u.CreatedAt, u.LastLoginAt))
+            .Select(u => new UserSummaryDto(u.Id.Value, u.Email, u.Name, u.Status.ToString(), u.CreatedAt, u.LastLoginAt,
+                roles[u.Id].Order(StringComparer.Ordinal).ToList()))
             .ToList();
         return new PagedResult<UserSummaryDto>(items, filter.Page, filter.PageSize, total);
+    }
+
+    public async Task<SessionInfo?> GetSessionAsync(Guid id, CancellationToken ct)
+    {
+        var userId = new UserId(id);
+        var user = await db.Set<User>().AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => new { u.Status, u.SessionsValidAfter })
+            .FirstOrDefaultAsync(ct);
+        if (user is null)
+            return null;
+
+        var roles = await (
+                from ur in db.Set<UserRole>()
+                join r in db.Set<Role>() on ur.RoleId equals r.Id
+                where ur.UserId == userId
+                orderby r.Name
+                select r.Name)
+            .ToListAsync(ct);
+        return new SessionInfo(user.Status, user.SessionsValidAfter, roles);
     }
 }
 

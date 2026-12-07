@@ -1,6 +1,8 @@
 namespace Template.SharedKernel;
 
-public enum ErrorType { Validation, NotFound, Conflict, Failure }
+/// <summary>Classificação do erro; o adapter HTTP traduz para o status.</summary>
+/// <remarks><see cref="Unauthorized"/> = precisa estar autenticado (401); <see cref="Forbidden"/> = autenticado, sem permissão (403).</remarks>
+public enum ErrorType { Validation, NotFound, Conflict, Failure, Unauthorized, Forbidden }
 
 /// <summary>Erro de negócio/aplicação. Nunca carrega detalhes de infraestrutura.</summary>
 public sealed record Error(string Code, string Message, ErrorType Type)
@@ -9,6 +11,8 @@ public sealed record Error(string Code, string Message, ErrorType Type)
     public static Error NotFound(string code, string message) => new(code, message, ErrorType.NotFound);
     public static Error Conflict(string code, string message) => new(code, message, ErrorType.Conflict);
     public static Error Failure(string code, string message) => new(code, message, ErrorType.Failure);
+    public static Error Unauthorized(string code, string message) => new(code, message, ErrorType.Unauthorized);
+    public static Error Forbidden(string code, string message) => new(code, message, ErrorType.Forbidden);
 }
 
 public class Result

@@ -10,7 +10,8 @@ namespace Template.Composition;
 public static class ModuleCatalog
 {
     /// <summary>Todos os bounded contexts da aplicação. Novo módulo = nova linha aqui.</summary>
-    public static IModule[] All() => [new UsersModule()];
+    /// <param name="logEmailBody">Escrever o corpo dos e-mails no log (só desenvolvimento).</param>
+    public static IModule[] All(bool logEmailBody = false) => [new UsersModule(logEmailBody: logEmailBody)];
 
     /// <summary>Cria um contexto fora da DI (design-time, ferramentas). Sem tenant: só use com IgnoreQueryFilters.</summary>
     public static AppDbContext CreateContext(DatabaseProvider provider, string connectionString)

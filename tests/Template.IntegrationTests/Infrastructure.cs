@@ -170,11 +170,13 @@ public sealed class TestApp : IAsyncDisposable
     public Task InScope(Guid? tenant, Func<IServiceProvider, Task> action) =>
         InScope<object?>(tenant, async sp => { await action(sp); return null; });
 
-    public async Task<T> InScope<T>(Guid? tenant, Func<IServiceProvider, Task<T>> action)
+    /// <param name="as">Quem está pedindo. Padrão: a própria aplicação (pode tudo), para preparar os cenários.</param>
+    public async Task<T> InScope<T>(Guid? tenant, Func<IServiceProvider, Task<T>> action, Requester? @as = null)
     {
         await using var scope = _services.CreateAsyncScope();
         if (tenant is { } id)
             scope.ServiceProvider.GetRequiredService<TenantContext>().Set(new TenantId(id));
+        scope.ServiceProvider.GetRequiredService<RequesterContext>().Set(@as ?? Requester.System());
         return await action(scope.ServiceProvider);
     }
 
@@ -183,6 +185,13 @@ public sealed class TestApp : IAsyncDisposable
 
     public Task<T> Query<T>(Guid tenant, IQuery<T> query) =>
         InScope(tenant, sp => sp.GetRequiredService<IDispatcher>().Query(query));
+
+    /// <summary>Como <see cref="Send{T}"/>, mas pedido por <paramref name="requester"/> (testes de permissão).</summary>
+    public Task<T> SendAs<T>(Requester requester, Guid tenant, ICommand<T> command) =>
+        InScope(tenant, sp => sp.GetRequiredService<IDispatcher>().Send(command), requester);
+
+    public Task<T> QueryAs<T>(Requester requester, Guid tenant, IQuery<T> query) =>
+        InScope(tenant, sp => sp.GetRequiredService<IDispatcher>().Query(query), requester);
 
     public Task<int> DispatchOutboxAsync() =>
         InScope(null, sp => sp.GetRequiredService<OutboxDispatcher>().DispatchPendingAsync());

@@ -20,6 +20,7 @@ public interface IRoleRepository
 {
     Task<Role?> GetByIdAsync(RoleId id, CancellationToken ct);
     Task<bool> NameExistsAsync(string normalizedName, CancellationToken ct);
+    Task<Role?> GetByNameAsync(string normalizedName, CancellationToken ct);
     void Add(Role role);
 }
 
@@ -29,6 +30,9 @@ public interface IUserQueries
 {
     Task<UserDto?> GetByIdAsync(Guid id, CancellationToken ct);
     Task<PagedResult<UserSummaryDto>> ListAsync(UserListFilter filter, CancellationToken ct);
+
+    /// <summary>Estado da sessão (status, encerramento e nomes dos papéis atuais), sem carregar o agregado.</summary>
+    Task<SessionInfo?> GetSessionAsync(Guid id, CancellationToken ct);
 }
 
 public interface IRoleQueries
@@ -44,7 +48,10 @@ public sealed record UserDto(
     DateTimeOffset? LockedUntil, DateTimeOffset? DeactivatedAt,
     IReadOnlyList<string> Roles, int Version);
 
-public sealed record UserSummaryDto(Guid Id, string Email, string Name, string Status, DateTimeOffset CreatedAt, DateTimeOffset? LastLoginAt);
+/// <param name="Roles">Nomes dos papéis, em ordem alfabética.</param>
+public sealed record UserSummaryDto(Guid Id, string Email, string Name, string Status, DateTimeOffset CreatedAt, DateTimeOffset? LastLoginAt, IReadOnlyList<string> Roles);
+
+public sealed record SessionInfo(UserStatus Status, DateTimeOffset? SessionsValidAfter, IReadOnlyList<string> Roles);
 
 public sealed record RoleDto(Guid Id, string Name, string? Description);
 

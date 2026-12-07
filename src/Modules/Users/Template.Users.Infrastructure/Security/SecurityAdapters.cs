@@ -50,12 +50,19 @@ internal sealed class SecureTokenGenerator : ISecureTokenGenerator
     public string Generate() => Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
 }
 
-/// <summary>Adapter de desenvolvimento: "envia" o e-mail escrevendo no log.</summary>
-internal sealed class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : IEmailSender
+/// <summary>
+/// Adapter de desenvolvimento: "envia" o e-mail escrevendo no log. Troque por SMTP/SES.
+/// O corpo traz códigos de verificação e de troca de senha: só vai para o log com
+/// <paramref name="logBody"/> ligado (desenvolvimento). Em produção, quem lê os logs não pode tomar uma conta.
+/// </summary>
+internal sealed class LoggingEmailSender(ILogger<LoggingEmailSender> logger, bool logBody) : IEmailSender
 {
     public Task SendAsync(EmailMessage message, CancellationToken ct)
     {
-        logger.LogInformation("E-mail para {To} | {Subject} | {Body}", message.To, message.Subject, message.Body);
+        if (logBody)
+            logger.LogInformation("E-mail (desenvolvimento) para {To} | {Subject} | {Body}", message.To, message.Subject, message.Body);
+        else
+            logger.LogInformation("E-mail não enviado para {To} | {Subject}: configure um provedor de e-mail", message.To, message.Subject);
         return Task.CompletedTask;
     }
 }
